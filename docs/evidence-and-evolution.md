@@ -428,4 +428,19 @@ The tests showed that it is not necessary to log every successful operation or t
 
 The logs helped identify the cause of the email delivery failure. However, the correct reservation state had to be verified independently in the database. The restart test also confirmed that previously persisted reservations remain available after the application starts again.
 
+---
+
+## C11 — Validation Plan
+
+### Shared Information
+
+| Item | Your information |
+|---|---|
+| Team / repository | Padel Ostrava – Reservation System; repository: `reservation_system-main` |
+| Version / commit | Tag/Release C10 |
+| Target role and actual product purpose | A padel player uses the system to find an available court and create, confirm or cancel a reservation. An administrator manages requests for Court No. 4 and approves or rejects them. |
+| Supported interface and ordinary documentation | ASP.NET Core MVC web application. Players use the reservation calendar and their reservation list. Administrators use the Pending Approvals page. Ordinary setup and usage information is in `README.md`. The application runs on .NET 8 and uses SQLite. |
+| Environment, test data, access and reset | Use a local test instance, not production data. Start the application using the steps in `README.md`; the application creates/updates the SQLite database on startup. Prepare a normal player test account and an administrator test account. Before each run, prepare future time slots and reservations in the required states. Use separate test reservations for each task. Reset only the test database/seed data between sessions; do not reset while a participant is working. |
+| How the product state will be independently verified | Inspect the SQLite database (`padel.db`) in read-only mode after each task. Verify the reservation ID, user, court, date, time slot and `State`. Also check the availability calendar from a separate user session where relevant. A success message in the UI alone is not sufficient evidence. |
+| Who can act as a proxy participant; representativeness limits | A student from another team can act as a proxy player. A team member can operate the administrator account for scenarios that require administrator privileges. These participants are not necessarily representative of real padel players or facility administrators, so findings cannot be generalized to all customers. |
 
