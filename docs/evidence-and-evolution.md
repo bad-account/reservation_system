@@ -444,3 +444,35 @@ The logs helped identify the cause of the email delivery failure. However, the c
 | How the product state will be independently verified | Inspect the SQLite database (`padel.db`) in read-only mode after each task. Verify the reservation ID, user, court, date, time slot and `State`. Also check the availability calendar from a separate user session where relevant. A success message in the UI alone is not sufficient evidence. |
 | Who can act as a proxy participant; representativeness limits | A student from another team can act as a proxy player. A team member can operate the administrator account for scenarios that require administrator privileges. These participants are not necessarily representative of real padel players or facility administrators, so findings cannot be generalized to all customers. |
 
+### A - Observed User Tasks
+
+- **Validation question:** Can a first-time player use the reservation interface to complete important reservation tasks and correctly understand whether a reservation is final or still awaiting approval?
+- **Participant card - task A1 (goal only, not instructions):** You want to play padel on a future date. Find an available time on Court No. 1 and make a reservation for that time. Tell us when you believe the reservation is complete.
+- **Participant card - task A2 (independent of A1):** You have changed your plans and no longer need a reservation request for Court No. 4 that is waiting for the administrator's decision. Cancel that request. Tell us when you believe you are done.
+- **Initial state and test data for A1/A2:** A1: the player is signed in, Court No. 1 is active, and a selected future time slot is available. The date and slot must be outside the past. The player must have fewer than two active reservations. A2: a separate reservation belonging to the test player exists in `PendingApproval` state for Court No. 4. It must not be the reservation created in A1. Use a future date and a separate slot.
+- **What we will record (time, errors, assistance, exact words):** Record start/end time, important actions, pauses, navigation choices, errors, requests for help, any assistance provided, and the participant's exact statement that the task is complete. Note what the participant believes the reservation state means.
+- **Predefined successful completion of both tasks:**
+  - A1: the participant creates a draft and confirms it; the correct Court No. 1 reservation is persisted as `Confirmed`. The participant understands that the booking is confirmed. No solution-revealing assistance is given.
+  - A2: the participant cancels the separate Court No. 4 request; the same reservation is persisted as `Canceled` and the time slot is no longer blocked by that request.
+- **Independent oracle / readback:** After the participant reports completion, inspect the matching reservation record in `padel.db`. Check its ID, owner, court, date, time slot and state. For A2, also check the availability calendar or slot query to confirm that the canceled request no longer blocks the slot. Record the readback separately from the participant's statement.
+- **What this method cannot prove:** It cannot establish the success rate of all players, long-term usability, or the cause of a difficulty from observation alone. One proxy participant is not a representative sample.
+
+
+## B - Structured Interview and Use
+
+- **Validation question:** Do players understand the reservation lifecycle, especially the difference between a temporary draft, a confirmed reservation and a request awaiting administrator approval?
+- **Non-leading open questions (five):**
+  1. How do you normally decide whether a sports-court booking is definitely secured?
+  2. What information would you expect to see before you consider a reservation complete?
+  3. What would you expect to happen if a booking still needed approval from a facility administrator?
+  4. What would you expect to happen after you cancel a reservation?
+  5. What would make you uncertain about whether a time slot is available or already occupied?
+- **Follow-up real task / product probe:** Ask the participant to use the running application to reserve an available future slot on Court No. 1. Do not tell them which buttons to press or explain the Draft-to-Confirmed transition in advance. Ask them to say when they believe the reservation is final. If appropriate, show the Court No. 4 workflow afterwards and ask what they understand from the pending-approval status.
+- **How statements and expectations will be recorded:** Record short verbatim answers for each question. Add a separate note describing the expectation implied by each answer. During the product probe, record actions, pauses, errors and help. Keep participant opinions separate from observed behavior and the database readback.
+- **How we will separately check claims of completion in the product:** When the participant says the task is complete, inspect the relevant reservation in `padel.db` and verify its actual state and details. For Court No. 1, expect `Confirmed`; for a Court No. 4 request, expect `PendingApproval` until an administrator approves it. Do not treat a success message or the participant's belief as proof of persistence.
+- **What this method cannot prove:** An interview cannot prove that the application works correctly. A single participant's expectations do not represent all players, and stated preferences do not necessarily predict actual behavior.
+
+
+
+
+
