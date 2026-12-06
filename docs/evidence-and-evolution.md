@@ -497,3 +497,60 @@ The logs helped identify the cause of the email delivery failure. However, the c
   1. At which point, if any, were you unsure whether the reservation was actually complete?
   2. What information or step would you change to make this workflow easier in a real booking situation?
 - **What cannot be proven in the simulation:** A short pilot with one proxy participant cannot prove long-term reliability, production performance, behavior under heavy concurrent use, or suitability for every real player. It also does not replace testing of all reservation rules and administrator workflows.
+
+---
+
+---
+
+## C12 — Validation Execution
+
+### 1. Method and Validation Questions
+- **Selected methods:** Combination of **Method A — Observed User Tasks (`A1`, `A2`)** and **Method D — Short Pilot** (connected booking and cancellation workflow), following the protocols defined in `## C11 — Validation Plan` (`docs/evidence-and-evolution.md`).
+- **Rationale:** Combining Method A and Method D allows us to validate both isolated core tasks (creating/confirming a standard Court 1 booking and cancelling an existing `PendingApproval` Court 4 request) and a realistic connected user story where plans change mid-workflow (`OP-01` → `OP-03` → `OP-04`), covering our declared completed functionality without developer guidance.
+- **Validation questions:**
+  - *Method A:* Can a first-time player use the reservation interface to complete important reservation tasks and correctly understand whether a reservation is final or still awaiting approval?
+  - *Method D:* Can a player complete a connected reservation workflow and respond correctly when their plans change, without developer assistance?
+
+### 2. Execution Details
+- **Date:** 2026-12-06
+- **Tested version:** `tag C11` / commit `<2dc9b26>`
+- **Participant:** `P1` — `family member`, unfamiliar with our application, acting as a **proxy** padel player (consent obtained; no personal data recorded).
+- **Environment & setup:** Local ASP.NET Core MVC instance (`dotnet run --project reservation_system_for_padel`), local SQLite test database (`padel.db`). `P1` will create a standard player account, fewer than 2 active reservations. For `A2`, a separate `PendingApproval` reservation for Court No. 4 (`Id = 17`, date `2026-11-12`, slot `12:00 - 13:00`) was prepared in advance. For `D`, a future standard-court slot more than 12 hours ahead (`2026-10-12`, `12:00 - 13:00`) will be created by `P1`. Only the ordinary UI, `README.md`, and C11 participant goal cards were provided. No protocol amendments were made.
+
+### 3. Results — Method A (Observed User Tasks)
+
+| Task | Duration | Observed Actions, Errors & Assistance | Participant's Belief / Exact Statement | Expected State (C11 Oracle) | Actual Persisted State (`padel.db` read-only check) | Verdict |
+| :--- | :---: | :--- | :--- | :--- | :--- | :---: |
+| **A1:** Book an available future slot on Court No. 1 | `46s` | `Created account, clicked calendar, swtiched to 2026-11-12, clicked greed "Reserve" button on Court 1, then clicked "Confirm"`. Errors: 0. Assistance: None. | *"Thumbs up"* | New Court 1 reservation persisted with `State = Confirmed` (`2`). | `SELECT Id, UserId, CourtId, Date, TimeSlotId, State FROM Reservations WHERE Id = 16;` → `CourtId=1, Date='2026-11-12', TimeSlotId=7, State=2 (Confirmed)`. Slot shown as occupied in separate session. | `PASS` |
+| **A2:** Cancel existing `PendingApproval` request on Court No. 4 (`Id = 17`) | `8s` | `Clicked on "My reservations", found the reservation in the list and clicked on "Cancel"`. Errors: 0. Assistance: None. | *"Thumbs up"* | Reservation `Id = 17` persisted with `State = Canceled` (`4`); slot unblocked. | `SELECT Id, State FROM Reservations WHERE Id = 17;` → `State=4 (Canceled)`. Calendar immediately displayed the Court 4 slot as available. | `PASS` |
+
+### 4. Results — Method D (Short Pilot: Connected Story)
+
+| Stage | Duration | Observed Actions, Errors & Assistance | Participant's Statement | Expected State (C11 Oracle) | Actual Persisted State (`padel.db` read-only check) | Verdict |
+| :--- | :---: | :--- | :--- | :--- | :--- | :---: |
+| **D1 (Book):** Find an available future standard-court slot (>12h ahead) and secure the booking | `19s` | `Clicked calendar, swtiched to 2026-10-12, clicked greed "Reserve" button on Court 1, then clicked "Confirm"` | *"Okay!"* | New reservation persisted with `State = Confirmed` (`2`); slot occupied. | `SELECT Id, CourtId, Date, TimeSlotId, State FROM Reservations WHERE Id = 18;` → `State=2 (Confirmed)`. Slot marked occupied in calendar. | `PASS` |
+| **D2 (Plan change → Cancel):** Plans change; locate the booking and cancel it so the court is released | `5s` | `Clicked the reservation in the calendar and clicked on "Cancel"` | *"Okay!"* | Same reservation `Id = 18` persisted with `State = Canceled` (`4`); slot available again. | `SELECT Id, State FROM Reservations WHERE Id = 18;` → `State=4 (Canceled)`. Calendar immediately showed the slot as available (green). | `PASS` |
+
+**Closing debrief answers (Method D):**
+1. *At which point, if any, were you unsure whether the reservation was actually complete?*
+   - `P1`: *"No."*
+2. *What information or step would you change to make this workflow easier in a real booking situation?*
+   - `P1`: *"There is no way."*
+
+### 5. Findings
+- **What worked:**
+  - `P1` completed all tasks quickly (`A1`: 46 s including registration, `A2`: 8 s, `D1`: 19 s, `D2`: 5 s) with zero errors and no developer assistance.
+  - Both cancellation paths proved intuitive in practice: `P1` cancelled the Court No. 4 `PendingApproval` request via *My reservations* (`A2`) and cancelled the newly created Court No. 1 booking directly from the calendar (`D2`).
+  - Independent SQLite readbacks (`padel.db`) matched `P1`'s expectations in every step (`State = 2 Confirmed`, `State = 4 Canceled`). This supports the claim that `OP-01`, `OP-03`, and `OP-04` enable a first-time user to achieve their booking and cancellation goals without guidance.
+- **What did not work / friction observed:**
+  - No functional errors, blockers, or navigation detours were observed during `A1`, `A2`, `D1`, or `D2`.
+  - Because `P1` gave very brief closing responses (*"No."*, *"There is no way [nothing to change]."*), the session did not uncover deeper qualitative insights into how users interpret edge-case states or error messages.
+
+### 6. Decision
+- **Keep:** Retain the current calendar availability matrix, two-step `Draft → Confirm` modal, and cancellation access from both *My reservations* and the calendar view.
+- **Next action / deferred improvement:** No code changes are required before final submission. For any future validation round, include a think-aloud prompt and additional participants outside the team's personal circle to gather more detailed qualitative feedback on Court No. 4 approval states and the 12-hour cancellation cutoff (`CR-08`).
+
+### 7. Limitations
+- Conducted with a single proxy participant (`n = 1`, a family member), which is not a representative sample of general padel club customers and may introduce politeness bias (very brief positive feedback).
+- The study cannot establish statistical usability metrics, long-term reliability, or production performance under concurrent load.
+- Several system paths were outside this session's scope and remain validated only by automated tests or earlier exercises: administrator approval/rejection (`OP-05`), rejection of late cancellations (`<= 12h`, `CR-08`), 5-minute draft expiration (`BR-05`), and concurrent double-booking conflicts (`BR-02`).
