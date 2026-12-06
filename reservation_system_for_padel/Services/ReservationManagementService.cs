@@ -318,6 +318,8 @@ public class ReservationManagementService : IReservationManagementService
         }
 
         // 2. Expirace nevyřízených PendingApproval rezervací
+        var now = DateTime.Now;
+        var pendingToEvaluate = await _repo.GetPendingReservationsAsync();
         var thresholdDate = DateOnly.FromDateTime(now.AddHours(24));
         var thresholdTime = TimeOnly.FromDateTime(now.AddHours(24));
 
