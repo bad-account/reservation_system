@@ -217,7 +217,7 @@ public class ReservationManagementService : IReservationManagementService
             return (false, "Rušit lze pouze potvrzenou rezervaci nebo žádost čekající na schválení.");
         }
 
-        if (reservation.State == ReservationState.Confirmed && !isAdmin)
+        if (reservation.State == ReservationState.Confirmed && !isAdmin && reservation.TimeSlot != null)
         {
             var slotDateTime = reservation.Date.ToDateTime(reservation.TimeSlot.StartTime);
             if (slotDateTime <= DateTime.Now.AddHours(12))
@@ -318,11 +318,8 @@ public class ReservationManagementService : IReservationManagementService
         }
 
         // 2. Expirace nevyřízených PendingApproval rezervací
-        var now = DateTime.Now;
         var thresholdDate = DateOnly.FromDateTime(now.AddHours(24));
         var thresholdTime = TimeOnly.FromDateTime(now.AddHours(24));
-
-        var pendingToEvaluate = await _repo.GetPendingReservationsAsync();
 
         var expiredPending = pendingToEvaluate
             .Where(r => r.TimeSlot != null && r.Date.ToDateTime(r.TimeSlot.StartTime) <= now.AddHours(24))
