@@ -7,7 +7,7 @@ A signed-in user temporarily reserves a selected court for a specific hourly tim
 A signed-in user submits a request to create a reservation for a specific court (CourtId), date (Date), and time slot (TimeSlotId).
 
 **Observable requirement:**
-REQ-01: The system shall create a reservation in the DRAFT state for an existing and active court and a valid future time slot only if the slot is not occupied by an existing reservation in the CONFIRMED state or by another user's active DRAFT, and the requester has not exceeded the active reservation limit.
+REQ-01: The system shall create a reservation in the DRAFT state for an existing and active court and a valid future time slot only if the slot is not occupied by an existing reservation in the CONFIRMED or PENDING_APPROVAL state or by another user's active DRAFT, and the requester has not exceeded the active reservation limit, and (for Court No. 4) the slot starts at least 24 hours in the future.
 REQ-01b (Draft TTL): A DRAFT shall remain valid for a maximum of 5 minutes from its creation. After expiration, it shall be automatically invalidated/removed by the system.
 
 **Preconditions:**
@@ -16,7 +16,8 @@ REQ-01b (Draft TTL): A DRAFT shall remain valid for a maximum of 5 minutes from 
 * The Court exists and has `IsActive = true`.
 * The selected date and slot are not in the past (`Date >= today`, for today `StartTime > currentTime`).
 * The user has fewer than 2 active future reservations (rule BR-04).
-* The slot is not blocked by another CONFIRMED reservation or another user's active DRAFT.
+* The slot is not blocked by another CONFIRMED or PENDING_APPROVAL reservation or another user's active DRAFT.
+* For Tournament Court No. 4, the slot start time is at least 24 hours in the future (slotDateTime >= DateTime.Now.AddHours(24)).
 
 **Success postcondition:**
 
@@ -47,6 +48,9 @@ BR-01 Interval semantics, BR-02 Exclusive Resource invariant, BR-04 Active reser
 * Slot is already confirmed (CONFIRMED) → rejected because the slot is occupied.
 * Slot is currently held in a DRAFT by another user → rejected with a temporary blocking message.
 * User already has their own DRAFT for this slot → the existing `draftId` and remaining seconds are returned.
+* Inactive court or invalid time slot → rejected with an error message.
+* Slot is already CONFIRMED or PENDING_APPROVAL → rejected because the slot is occupied.
+* Court No. 4 requested less than 24 hours before start → rejected.
 
 **Verification examples:**
 Court 1 + tomorrow 10:00–11:00 + user with 0 reservations → DRAFT created (TTL 300 s).
@@ -62,7 +66,7 @@ The two-phase reservation process using DRAFT prevents conflicts caused by simul
 A visitor or signed-in user can see a clear daily matrix of courts and time slots (08:00–22:00) showing available, occupied by another user, and reserved by the current user slots.
 
 **Observable requirement:**
-REQ-02: For the specified date, the system shall display all active courts and valid future time slots. A slot shall be marked as unavailable (Occupied / My reservation) if there is a reservation in the CONFIRMED state or a valid DRAFT for it; otherwise, it shall be offered as available for reservation.
+REQ-02: For the specified date, the system shall display all active courts and valid future time slots. A slot shall be marked as unavailable (Occupied / My reservation) if there is a reservation in the CONFIRMED, PENDING_APPROVAL, or valid DRAFT state or a valid DRAFT for it; otherwise, it shall be offered as available for reservation.
 
 **Preconditions:**
 
@@ -72,7 +76,7 @@ REQ-02: For the specified date, the system shall display all active courts and v
 **Success postcondition:**
 
 * A list of courts, time slots, and existing reservations for the selected day is returned.
-* The expiration service (`CleanupExpiredDraftsAsync`) removes expired DRAFTs older than 5 minutes.
+* The expiration service (`CleanupExpiredReservationsAsync`) removes expired DRAFTs older than 5 minutes.
 * No reservation state is changed.
 
 **Referenced rules:**
@@ -108,9 +112,9 @@ REQ-04: In case of concurrent requests, at most one reservation for a given cour
 
 **Success postcondition:**
 
-* `Reservation.State = CONFIRMED`.
-* The slot is definitively blocked for other users.
-* A notification email containing the QR code is sent.
+* For standard courts (Courts 1–3): Reservation.State = CONFIRMED, an access QR code is generated, and a confirmation email with the QR code is sent.
+* For Tournament Court No. 4: Reservation.State = PENDING_APPROVAL, no QR code is generated yet, and an informational email is sent.
+* The slot is definitively blocked for other users (BR-02).
 * The system sets `TempData["SuccessMessage"]` and redirects back to the calendar.
 
 **Failure outcomes:**
@@ -186,7 +190,7 @@ An authorized administrator submits a request to approve or reject a reservation
 `PENDING_APPROVAL → REJECTED`
 
 **Verification examples:**
-- Admin approves a `PENDING_APPROVAL` reservation for Court 1 → state changes to `CONFIRMED`, an email with a QR code is sent.
+- Admin approves a `PENDING_APPROVAL` reservation for Court 4 → state changes to `CONFIRMED`, an email with a QR code is sent.
 - Regular player sends an approval request → `403 Forbidden`.
 - Admin rejects a reservation → state changes to `REJECTED`, the court immediately shows as available in the matrix.
 
@@ -204,7 +208,7 @@ A `CONFIRMED` or `PENDING_APPROVAL` reservation may only be cancelled by the use
 
 ## BR-04 — Active reservation limit (Domain-specific rule from C01)
 
-A single user may have at most 2 active future reservations in the system at any given time (both DRAFT and CONFIRMED states are counted for today's and future dates). A third reservation cannot be started until one of the previous reservations has taken place (expired) or has been cancelled.
+A single user may have at most 2 active future reservations in the system at any given time (DRAFT, PENDING_APPROVAL, and CONFIRMED states are counted for today's and future dates). A third reservation cannot be started until one of the previous reservations has taken place (expired) or has been cancelled.
 
 ## BR-05 — Draft TTL policy
 
@@ -226,7 +230,7 @@ Reservations for selected court capacities (Court No. 4 – tournament court) ar
 - A new operation `OP-05 Approve / Reject Reservation` is introduced.
 
 **Unaffected requirements / parts + rationale:**
-- `OP-01 Create Reservation`: Remains unchanged, creates a temporary 5-minute `DRAFT` regardless of the court type.
+- `OP-01 Create Reservation`: Still creates a temporary 5-minute DRAFT for all courts; during C05 Detailed Design, a 24-hour advance-booking precondition was added for Court No. 4 so new requests do not immediately expire.
 - Regular courts (Courts No. 1, 2, and 3) retain direct confirmation into `CONFIRMED`.
 
 **New actor / operation, if created:**
