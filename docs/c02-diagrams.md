@@ -61,9 +61,10 @@ flowchart TD
     
     RulesCheck -- Failed --> ShowError[Display error message] --> EndError([End])
     
-    RulesCheck -- Passed --> CreateDraft[Create DB record: State = DRAFT]
-    
-    CreateDraft --> OpenModal[Open confirmation Modal + start 5 min countdown]
+    RulesCheck -- Passed --> CreateDraft[Save DB record: State = DRAFT]
+    CreateDraft --> DraftConflict{Concurrent DB conflict?}
+    DraftConflict -- Yes --> ShowError
+    DraftConflict -- No --> OpenModal[Open confirmation Modal + start 5 min countdown]
     
     OpenModal --> UserAction{User action in Modal}
     
@@ -74,11 +75,15 @@ flowchart TD
     TTLCheck -- No --> CourtCheck{Is it Court No. 4?}
     
     CourtCheck -- Yes --> PendingDB[Update DB: State = PENDING_APPROVAL]
-    PendingDB --> SendPendingEmail[Send pending-approval email - no QR]
+    PendingDB --> PendingConflict{DB unique index conflict?}
+    PendingConflict -- Yes --> ShowError
+    PendingConflict -- No --> SendPendingEmail[Send pending-approval email - no QR]
     SendPendingEmail --> EndPending([End: Awaiting Admin Approval])
     
     CourtCheck -- No --> ConfirmDB[Update DB: State = CONFIRMED]
-    ConfirmDB --> GenQR[Generate access QR code]
+    ConfirmDB --> ConfirmConflict{DB unique index conflict?}
+    ConfirmConflict -- Yes --> ShowError
+    ConfirmConflict -- No --> GenQR[Generate access QR code]
     GenQR --> SendEmail[Send confirmation email with QR code]
     SendEmail --> SuccessState([End: Reservation Confirmed])
     
