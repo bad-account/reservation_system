@@ -27,9 +27,10 @@ Actually performed verification examples:
 - Admin Approval: The Admin clicks Approve in the interface → the state changes to CONFIRMED, and the user receives an email with a QR code.
 - Admin Rejection: The Admin clicks Reject on a reservation in PENDING_APPROVAL state → the state changes to REJECTED, the time slot immediately turns green (available) in the calendar, and the player's capacity is restored within their 2-reservation limit.
 - 5-Minute DRAFT Expiration: A user leaves an unconfirmed modal open for Court No. 4 → after 300 seconds, both the client timer and server cleanup cancel the DRAFT, and the cell in the calendar switches back to "Reserve".
-- 24-Hour PENDING_APPROVAL Expiration: If the Admin does not approve the reservation within 24 hours, it transitions to EXPIRED and becomes available for other players.
+- 24-Hour PENDING_APPROVAL Expiration: If the Admin does not approve the reservation at least 24 hours before the game starts, it transitions to EXPIRED and becomes available for other players.
 
 Identified inconsistency and solution:
+- Initial v0.1 specification did not cover pending-approval blocking in BR-02 or BR-04; resolved by extending both rules and adding PendingApproval / Rejected states in baseline v0.2.
 
 Summary of change impact:
 - Domain entities: Added PendingApproval and Rejected values to the ReservationState enum.
@@ -183,11 +184,11 @@ Commit / application tag:
 
 ### 1. Disposition of C06 Internal Evidence Assessment Findings
 
-During the independent assessment (C06) conducted by the assessment team, three candidate findings were identified. Their technical verification, accepted disposition, and implemented actions are presented below.
+During the independent assessment (C06) conducted by the assessment team, two candidate findings were identified. Their technical verification, accepted disposition, and implemented actions are presented below.
 
 | Finding ID | Claim / Description | Status & Verdict | Owner & Action / Justification |
 | :--- | :--- | :--- | :--- |
-| **F1** | The `ConfirmDraftAsync` method did not verify whether the court was active (`!court.IsActive`) or whether the slot’s start time had already passed (`timeSlot.StartTime <= currentTime`). | **VERIFIED FINDING**<br>(ACCEPTED) | **Owner:** Dev Team<br>**Action:** Additional validation of court activity and the time window was added directly to the reservation creation/confirmation logic in `ReservationManagementService`. |
+| **F1** | The `CreateDraftAsync` method did not verify whether the court was active (`!court.IsActive`) or whether the slot’s start time had already passed (`timeSlot.StartTime <= currentTime`). | **VERIFIED FINDING**<br>(ACCEPTED) | **Owner:** Dev Team<br>**Action:** Additional validation of court activity and the time window was added directly to the reservation creation/confirmation logic in `ReservationManagementService`. |
 | **F2** | The `CancelReservationAsync` method also allowed reservations in the `Draft` state to be cancelled, even though a separate operation, `CancelDraftAsync`, exists for drafts. | **VERIFIED FINDING**<br>(ACCEPTED) | **Owner:** Dev Team<br>**Action:** A state restriction was added — `CancelReservationAsync` now explicitly allows cancellation only for reservations in the `Confirmed` and `PendingApproval` states. This was verified by the `CancelReservationAsync_DraftReservation_IsRejected` test. |
 
 ### 2. Risk Register (C07 / C08)
@@ -383,7 +384,7 @@ During the independent assessment (C06) conducted by the assessment team, three 
   - **Environment:** Windows 11 x64 / Linux (Ubuntu 24.04 in CI), .NET 8.0 SDK.
   - **Exact commands:**
     ```bash
-    git clone [https://github.com/bad-account/reservation_system.git](https://github.com/bad-account/reservation_system.git) padel_clean_verify
+    git clone https://github.com/bad-account/reservation_system.git padel_clean_verify
     cd padel_clean_verify
     git checkout C09
     dotnet restore reservation_system_for_padel/reservation_system_for_padel.sln
