@@ -38,14 +38,14 @@ Confirmed reservations for the same resource must not overlap.
 User can have at most 2 active reservations in advance.
 
 ## External / system boundary
-Notification Service (email notification one day before reservation)
+Notification Service (immediate SMTP email notifications upon reservation confirmation, approval, rejection, or cancellation)
 Access Control System (QR code generation for easy court access)
 
 ## Assumption
 Courts are going to have fixed opening hours (8:00-22:00) and fixed time slots (60 minutes).
 
 ## Unknown
-
+Integration with an online payment gateway for court fees and automated refunds on cancellation is currently out of scope and undecided.
 
 ---
 
