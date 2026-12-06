@@ -72,7 +72,8 @@ public class ReservationController : Controller
             .Include(r => r.User)
             .Where(r => r.Date == targetDate
                      && r.State != ReservationState.Canceled
-                     && r.State != ReservationState.Rejected)
+                     && r.State != ReservationState.Rejected
+                     && r.State != ReservationState.Expired)
             .ToListAsync();
 
         ViewBag.SelectedDate = targetDate;
