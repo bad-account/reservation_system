@@ -323,7 +323,7 @@ During the independent assessment (C06) conducted by the assessment team, two ca
 | **Regression** | Executed prior C08 tests (`TC_C08_01`, `TC_C08_02`) and all 7 unit tests from C05/C07 within the same test suite (`14/14 PASS`). |
 | **CI / Automation** | Script `./verify.ps1` and GitHub Actions workflow `.github/workflows/ci.yml` (`dotnet restore`, `dotnet build -c Release`, `dotnet test -c Release`), exit code `0`. |
 | **Clean checkout** | Second team member cloned `tag C09` into a fresh directory outside the original workspace and executed build, tests, and application startup strictly following `README.md`. |
-| **Limitations** | Time comparisons rely on server local clock (`DateTime.Now`) rather than an injected `TimeProvider`; code rollback does not revert already committed state changes in `padel.db` (DB file backup required). |
+| **Limitations** | Time comparisons rely on server local clock (`DateTime.Now`) rather than an injected `TimeProvider`; code rollback does not revert already committed state changes in `reservation_system.db` (DB file backup required). |
 
 ### Concrete Step-by-Step Integration Test (`TC-CR08-INT`)
 
@@ -379,7 +379,7 @@ During the independent assessment (C06) conducted by the assessment team, two ca
   - **Runtime:** `.NET 8.0 SDK` (`net8.0` target framework across both web and test `.csproj` files).
   - **Pinned NuGet dependencies (`reservation_system_for_padel.csproj` & `obj/project.assets.json`):** `Microsoft.EntityFrameworkCore.Sqlite (8.0.10)`, `Microsoft.EntityFrameworkCore.Tools (8.0.10)`, `MailKit (4.8.0)`, `QRCoder (1.6.0)`, `xunit (2.9.2)`, `Microsoft.NET.Test.Sdk (17.12.0)`.
   - **DB Schema:** EF Core migration `20260915190609_InitialCreate` + idempotent startup index `IX_Reservations_ExclusiveActiveSlot ON Reservations(CourtId, Date, TimeSlotId) WHERE State IN (1, 2)`.
-  - **Nonsecret config (`appsettings.json`):** `ConnectionStrings:DefaultConnection = "Data Source=padel.db"`, `Logging:LogLevel:Default = "Information"`. Optional SMTP credentials loaded via external `dotnet user-secrets` (`SmtpSettings:Server`, `Port`, `SenderEmail`, `Username`, `Password`).
+  - **Nonsecret config (`appsettings.json`):** `ConnectionStrings:DefaultConnection = "Data Source=reservation_system.db"`, `Logging:LogLevel:Default = "Information"`. Optional SMTP credentials loaded via external `dotnet user-secrets` (`SmtpSettings:Server`, `Port`, `SenderEmail`, `Username`, `Password`).
 - **Clean checkout/build/test/run commands and environment:**
   - **Environment:** Windows 11 x64 / Linux (Ubuntu 24.04 in CI), .NET 8.0 SDK.
   - **Exact commands:**
@@ -397,14 +397,14 @@ During the independent assessment (C06) conducted by the assessment team, two ca
   - **Observed result:** `Passed! - Failed: 0, Passed: 14, Skipped: 0, Total: 14`, `Exit code: 0`.
 - **Independent reproducer, steps, actual result and any hidden fix:**
   - **Reproducer:** Second team member (`TRD0006`) performed a clean clone into a fresh directory on a separate machine following only `README.md`.
-  - **Actual result:** `dotnet restore`, `dotnet build -c Release`, and `dotnet test -c Release` passed (`14/14 PASS`) on the first attempt. `dotnet run` automatically initialized `padel.db`, seeded courts/slots/admin user, and served the UI on `http://localhost:5xxx`. Zero undocumented local files or hidden fixes were required (previous `.NET 9` vs `.NET 8` mismatch in `.Tests.csproj` from C06 B2 was resolved prior to checkout).
+  - **Actual result:** `dotnet restore`, `dotnet build -c Release`, and `dotnet test -c Release` passed (`14/14 PASS`) on the first attempt. `dotnet run` automatically initialized `reservation_system.db`, seeded courts/slots/admin user, and served the UI on `http://localhost:5xxx`. Zero undocumented local files or hidden fixes were required (previous `.NET 9` vs `.NET 8` mismatch in `.Tests.csproj` from C06 B2 was resolved prior to checkout).
 - **Artifact identity/file/hash/tag and migration assumptions:**
   - **Git Tag:** `tag C09`
   - **Built Release Artifact:** `reservation_system_for_padel/bin/Release/net8.0/reservation_system_for_padel.dll` (and self-contained publish output via `dotnet publish -c Release -o ./publish`).
-  - **Migration Assumptions:** Zero schema changes between `tag C08` and `tag C09`; existing `padel.db` files are 100% forward- and backward-compatible.
+  - **Migration Assumptions:** Zero schema changes between `tag C08` and `tag C09`; existing `reservation_system.db` files are 100% forward- and backward-compatible.
 - **Recovery/rollback limitation and remaining risks:**
   - **Code Rollback:** Reverting the application binary to `tag C08` (`git checkout C08 && dotnet build -c Release`) immediately restores the previous cancellation behavior without DB schema incompatibility.
-  - **Data Rollback Limitation:** Rolling back application code does **not** undo state transitions (`Confirmed -> Canceled`) already committed to `padel.db`. Restoring historical reservation states requires a pre-deployment copy of the `padel.db` SQLite file.
+  - **Data Rollback Limitation:** Rolling back application code does **not** undo state transitions (`Confirmed -> Canceled`) already committed to `reservation_system.db`. Restoring historical reservation states requires a pre-deployment copy of the `reservation_system.db` SQLite file.
   - **Remaining Risks:** `DateTime.Now` relies on server local timezone (CET/CEST) rather than an injected `TimeProvider`; SMTP email dispatch remains synchronous with a graceful `try-catch` fallback (`R-03`).
 - **Release candidate decision READY/CONDITIONAL/HOLD, owner, rationale:**
   - **Decision:** **`READY`** (Release Candidate `tag C09`).
@@ -442,7 +442,7 @@ The logs helped identify the cause of the email delivery failure. However, the c
 | Target role and actual product purpose | A padel player uses the system to find an available court and create, confirm or cancel a reservation. An administrator manages requests for Court No. 4 and approves or rejects them. |
 | Supported interface and ordinary documentation | ASP.NET Core MVC web application. Players use the reservation calendar and their reservation list. Administrators use the Pending Approvals page. Ordinary setup and usage information is in `README.md`. The application runs on .NET 8 and uses SQLite. |
 | Environment, test data, access and reset | Use a local test instance, not production data. Start the application using the steps in `README.md`; the application creates/updates the SQLite database on startup. Prepare a normal player test account and an administrator test account. Before each run, prepare future time slots and reservations in the required states. Use separate test reservations for each task. Reset only the test database/seed data between sessions; do not reset while a participant is working. |
-| How the product state will be independently verified | Inspect the SQLite database (`padel.db`) in read-only mode after each task. Verify the reservation ID, user, court, date, time slot and `State`. Also check the availability calendar from a separate user session where relevant. A success message in the UI alone is not sufficient evidence. |
+| How the product state will be independently verified | Inspect the SQLite database (`reservation_system.db`) in read-only mode after each task. Verify the reservation ID, user, court, date, time slot and `State`. Also check the availability calendar from a separate user session where relevant. A success message in the UI alone is not sufficient evidence. |
 | Who can act as a proxy participant; representativeness limits | A student from another team can act as a proxy player. A team member can operate the administrator account for scenarios that require administrator privileges. These participants are not necessarily representative of real padel players or facility administrators, so findings cannot be generalized to all customers. |
 
 ### A - Observed User Tasks
@@ -455,7 +455,7 @@ The logs helped identify the cause of the email delivery failure. However, the c
 - **Predefined successful completion of both tasks:**
   - A1: the participant creates a draft and confirms it; the correct Court No. 1 reservation is persisted as `Confirmed`. The participant understands that the booking is confirmed. No solution-revealing assistance is given.
   - A2: the participant cancels the separate Court No. 4 request; the same reservation is persisted as `Canceled` and the time slot is no longer blocked by that request.
-- **Independent oracle / readback:** After the participant reports completion, inspect the matching reservation record in `padel.db`. Check its ID, owner, court, date, time slot and state. For A2, also check the availability calendar or slot query to confirm that the canceled request no longer blocks the slot. Record the readback separately from the participant's statement.
+- **Independent oracle / readback:** After the participant reports completion, inspect the matching reservation record in `reservation_system.db`. Check its ID, owner, court, date, time slot and state. For A2, also check the availability calendar or slot query to confirm that the canceled request no longer blocks the slot. Record the readback separately from the participant's statement.
 - **What this method cannot prove:** It cannot establish the success rate of all players, long-term usability, or the cause of a difficulty from observation alone. One proxy participant is not a representative sample.
 
 
@@ -470,7 +470,7 @@ The logs helped identify the cause of the email delivery failure. However, the c
   5. What would make you uncertain about whether a time slot is available or already occupied?
 - **Follow-up real task / product probe:** Ask the participant to use the running application to reserve an available future slot on Court No. 1. Do not tell them which buttons to press or explain the Draft-to-Confirmed transition in advance. Ask them to say when they believe the reservation is final. If appropriate, show the Court No. 4 workflow afterwards and ask what they understand from the pending-approval status.
 - **How statements and expectations will be recorded:** Record short verbatim answers for each question. Add a separate note describing the expectation implied by each answer. During the product probe, record actions, pauses, errors and help. Keep participant opinions separate from observed behavior and the database readback.
-- **How we will separately check claims of completion in the product:** When the participant says the task is complete, inspect the relevant reservation in `padel.db` and verify its actual state and details. For Court No. 1, expect `Confirmed`; for a Court No. 4 request, expect `PendingApproval` until an administrator approves it. Do not treat a success message or the participant's belief as proof of persistence.
+- **How we will separately check claims of completion in the product:** When the participant says the task is complete, inspect the relevant reservation in `reservation_system.db` and verify its actual state and details. For Court No. 1, expect `Confirmed`; for a Court No. 4 request, expect `PendingApproval` until an administrator approves it. Do not treat a success message or the participant's belief as proof of persistence.
 - **What this method cannot prove:** An interview cannot prove that the application works correctly. A single participant's expectations do not represent all players, and stated preferences do not necessarily predict actual behavior.
 
 
@@ -515,18 +515,18 @@ The logs helped identify the cause of the email delivery failure. However, the c
 - **Date:** 2026-12-06
 - **Tested version:** `tag C11` / commit `2dc9b26`
 - **Participant:** `P1` — `family member`, unfamiliar with our application, acting as a **proxy** padel player (consent obtained; no personal data recorded).
-- **Environment & setup:** Local ASP.NET Core MVC instance (`dotnet run --project reservation_system_for_padel`), local SQLite test database (`padel.db`). A standard player account will be created by  `P1`, fewer than 2 active reservations. For `A2`, a separate `PendingApproval` reservation for Court No. 4 (`Id = 17`, date `2026-12-11`, slot `12:00 - 13:00`) was prepared in advance. For `D`, a future standard-court slot more than 12 hours ahead (`2026-12-10`, `12:00 - 13:00`) will be created by `P1`. Only the ordinary UI, `README.md`, and C11 participant goal cards were provided. No protocol amendments were made.
+- **Environment & setup:** Local ASP.NET Core MVC instance (`dotnet run --project reservation_system_for_padel`), local SQLite test database (`reservation_system.db`). A standard player account will be created by  `P1`, fewer than 2 active reservations. For `A2`, a separate `PendingApproval` reservation for Court No. 4 (`Id = 17`, date `2026-12-11`, slot `12:00 - 13:00`) was prepared in advance. For `D`, a future standard-court slot more than 12 hours ahead (`2026-12-10`, `12:00 - 13:00`) will be created by `P1`. Only the ordinary UI, `README.md`, and C11 participant goal cards were provided. No protocol amendments were made.
 
 ### 3. Results — Method A (Observed User Tasks)
 
-| Task | Duration | Observed Actions, Errors & Assistance | Participant's Belief / Exact Statement | Expected State (C11 Oracle) | Actual Persisted State (`padel.db` read-only check) | Verdict |
+| Task | Duration | Observed Actions, Errors & Assistance | Participant's Belief / Exact Statement | Expected State (C11 Oracle) | Actual Persisted State (`reservation_system.db` read-only check) | Verdict |
 | :--- | :---: | :--- | :--- | :--- | :--- | :---: |
 | **A1:** Book an available future slot on Court No. 1 | `46s` | `Created account, clicked calendar, swtiched to 2026-12-11, clicked green "Reserve" button on Court 1, then clicked "Confirm"`. Errors: 0. Assistance: None. | *"Thumbs up"* | New Court 1 reservation persisted with `State = Confirmed` (`2`). | `SELECT Id, UserId, CourtId, Date, TimeSlotId, State FROM Reservations WHERE Id = 16;` → `CourtId=1, Date='2026-12-11', TimeSlotId=7, State=2 (Confirmed)`. Slot shown as occupied in separate session. | `PASS` |
 | **A2:** Cancel existing `PendingApproval` request on Court No. 4 (`Id = 17`) | `8s` | `Clicked on "My reservations", found the reservation in the list and clicked on "Cancel"`. Errors: 0. Assistance: None. | *"Thumbs up"* | Reservation `Id = 17` persisted with `State = Canceled` (`4`); slot unblocked. | `SELECT Id, State FROM Reservations WHERE Id = 17;` → `State=4 (Canceled)`. Calendar immediately displayed the Court 4 slot as available. | `PASS` |
 
 ### 4. Results — Method D (Short Pilot: Connected Story)
 
-| Stage | Duration | Observed Actions, Errors & Assistance | Participant's Statement | Expected State (C11 Oracle) | Actual Persisted State (`padel.db` read-only check) | Verdict |
+| Stage | Duration | Observed Actions, Errors & Assistance | Participant's Statement | Expected State (C11 Oracle) | Actual Persisted State (`reservation_system.db` read-only check) | Verdict |
 | :--- | :---: | :--- | :--- | :--- | :--- | :---: |
 | **D1 (Book):** Find an available future standard-court slot (>12h ahead) and secure the booking | `19s` | `Clicked calendar, swtiched to 2026-10-12, clicked greed "Reserve" button on Court 1, then clicked "Confirm"` | *"Okay!"* | New reservation persisted with `State = Confirmed` (`2`); slot occupied. | `SELECT Id, CourtId, Date, TimeSlotId, State FROM Reservations WHERE Id = 18;` → `State=2 (Confirmed)`. Slot marked occupied in calendar. | `PASS` |
 | **D2 (Plan change → Cancel):** Plans change; locate the booking and cancel it so the court is released | `5s` | `Clicked the reservation in the calendar and clicked on "Cancel"` | *"Okay!"* | Same reservation `Id = 18` persisted with `State = Canceled` (`4`); slot available again. | `SELECT Id, State FROM Reservations WHERE Id = 18;` → `State=4 (Canceled)`. Calendar immediately showed the slot as available (green). | `PASS` |
@@ -541,7 +541,7 @@ The logs helped identify the cause of the email delivery failure. However, the c
 - **What worked:**
   - `P1` completed all tasks quickly (`A1`: 46 s including registration, `A2`: 8 s, `D1`: 19 s, `D2`: 5 s) with zero errors and no developer assistance.
   - Both cancellation paths proved intuitive in practice: `P1` cancelled the Court No. 4 `PendingApproval` request via *My reservations* (`A2`) and cancelled the newly created Court No. 1 booking directly from the calendar (`D2`).
-  - Independent SQLite readbacks (`padel.db`) matched `P1`'s expectations in every step (`State = 2 Confirmed`, `State = 4 Canceled`). This supports the claim that `OP-01`, `OP-03`, and `OP-04` enable a first-time user to achieve their booking and cancellation goals without guidance.
+  - Independent SQLite readbacks (`reservation_system.db`) matched `P1`'s expectations in every step (`State = 2 Confirmed`, `State = 4 Canceled`). This supports the claim that `OP-01`, `OP-03`, and `OP-04` enable a first-time user to achieve their booking and cancellation goals without guidance.
 - **What did not work / friction observed:**
   - No functional errors, blockers, or navigation detours were observed during `A1`, `A2`, `D1`, or `D2`.
   - Because `P1` gave very brief closing responses (*"No."*, *"There is no way [nothing to change]."*), the session did not uncover deeper qualitative insights into how users interpret edge-case states or error messages.

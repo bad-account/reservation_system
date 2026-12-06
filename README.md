@@ -20,7 +20,7 @@ A web application built with ASP.NET Core MVC (C#), Entity Framework Core, and S
    ```
 
 3. **Database setup:**
-   The SQLite database (`padel.db`) is automatically created and populated with default courts and time slots upon the first launch using `db.Database.Migrate()` / `EnsureCreated()`. No external database server is required.
+   The SQLite database (`reservation_system.db`) is automatically created and populated with default courts and time slots upon the first launch using `db.Database.Migrate()` / `EnsureCreated()`. No external database server is required.
 
 4. **Configuration (optional – email notifications):**
    To enable full email sending functionality, configure local User Secrets:
