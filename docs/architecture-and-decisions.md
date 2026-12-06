@@ -678,7 +678,7 @@ classDiagram
 - **Preconditions:** User is authenticated (`userId > 0`); referenced court and time slot exist.
 - **Postconditions:** Either an existing valid draft owned by the same user is returned with its remaining TTL, a new `Draft` is persisted (`RemainingSeconds = 300`), or no state change occurs on validation failure.
 - **Side effects:** Cleans up expired reservations first; inserts a new `Reservation` record in `Draft` state.
-- **Failure behavior:** Returns `Success = false` if `date < today`, if another user holds a `Draft`, if `activeCount >= 2` (BR-04), if slot is booked (BR-02), if Court 4 is requested `< 24h` before start, or if `SaveChangesAsync()` throws `DbUpdateException`.
+- **Failure behavior:** Returns `Success = false` if `date < today`, if `court == null || !court.IsActive || timeSlot == null`, if `date == today && timeSlot.StartTime <= currentTime`, if another user holds a `Draft`, if `activeCount >= 2` (BR-04), if slot is booked (BR-02), if Court 4 is requested `< 24h` before start, or if `SaveChangesAsync()` throws `DbUpdateException`.
 
 #### Operation 2: `ConfirmDraftAsync`
 - **Responsibility:** Transitions a user's `Draft` into either `PendingApproval` (Court No. 4) or `Confirmed` (Courts 1–3) and dispatches the corresponding notification.
@@ -731,6 +731,12 @@ FUNCTION CreateDraft(courtId, timeSlotId, date, userId):
 
     court = repo.GetCourtById(courtId)
     slot = repo.GetTimeSlotById(timeSlotId)
+    IF court == NULL OR NOT court.IsActive OR slot == NULL THEN
+        RETURN Failure("Selected court or time slot is not active")
+
+    IF date == Today AND slot.StartTime <= Now.Time THEN
+        RETURN Failure("Cannot book an ongoing or past time slot")
+
     IF court.Number == 4 AND Combine(date, slot.StartTime) < Now + 24 hours THEN
         RETURN Failure("Court 4 requires at least 24h advance booking")
 
