@@ -29,21 +29,18 @@ flowchart LR
 ```
 
 # Reservation state diagram
-
-# Reservation state diagram
-
 ```mermaid
 stateDiagram-v2
-    [*] --> DRAFT : createDraft [slot available & user active limit < 2]
+    [*] --> DRAFT : createDraft [active court, future slot, available, limit < 2, Court 4 >= 24h]
 
     DRAFT --> CONFIRMED : confirmDraft [within 5 min TTL & Courts 1..3]
     DRAFT --> PENDING_APPROVAL : confirmDraft [within 5 min TTL & Court 4]
-    DRAFT --> REJECTED : cancelDraft / timeout [TTL > 5 min]
+    DRAFT --> [*] : cancelDraft / timeout [TTL > 5 min, deleted from DB]
 
     PENDING_APPROVAL --> CONFIRMED : approveReservation [by Admin]
     PENDING_APPROVAL --> REJECTED : rejectReservation [by Admin]
     PENDING_APPROVAL --> CANCELED : cancelReservation [by User or Admin before start]
-    PENDING_APPROVAL --> EXPIRED : autoExpire [unapproved < 24h before game]
+    PENDING_APPROVAL --> EXPIRED : autoExpire [unapproved <= 24h before game]
 
     CONFIRMED --> CANCELED : cancelReservation [player & >12h before start OR admin]
     CONFIRMED --> EXPIRED : timePassed [Date & TimeSlot end passed]
@@ -60,7 +57,7 @@ flowchart TD
     
     AuthCheck -- No --> LoginRedirect[Redirect to Login page] --> EndLogin([End])
     
-    AuthCheck -- Yes --> RulesCheck{Validate conditions:<br/>1. Slot is not in past<br/>2. Slot is not occupied<br/>3. User active limit < 2}
+    AuthCheck -- Yes --> RulesCheck{Validate conditions:<br/>1. Court is active & slot is in future<br/>2. Slot is not occupied - Confirmed/Pending/Draft<br/>3. User active limit < 2<br/>4. If Court 4: >= 24h before start}
     
     RulesCheck -- Failed --> ShowError[Display error message] --> EndError([End])
     
@@ -74,7 +71,13 @@ flowchart TD
     
     TTLCheck -- Yes --> ExpireDraft[Delete DRAFT from DB] --> ShowExpired[Display Draft Expired error] --> EndExpired([End])
     
-    TTLCheck -- No --> ConfirmDB[Update DB: State = CONFIRMED]
+    TTLCheck -- No --> CourtCheck{Is it Court No. 4?}
+    
+    CourtCheck -- Yes --> PendingDB[Update DB: State = PENDING_APPROVAL]
+    PendingDB --> SendPendingEmail[Send pending-approval email - no QR]
+    SendPendingEmail --> EndPending([End: Awaiting Admin Approval])
+    
+    CourtCheck -- No --> ConfirmDB[Update DB: State = CONFIRMED]
     ConfirmDB --> GenQR[Generate access QR code]
     GenQR --> SendEmail[Send confirmation email with QR code]
     SendEmail --> SuccessState([End: Reservation Confirmed])
