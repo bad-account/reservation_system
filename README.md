@@ -20,7 +20,7 @@ A web application built with ASP.NET Core MVC (C#), Entity Framework Core, and S
    ```
 
 3. **Database setup:**
-   The SQLite database (`reservation_system.db`) is automatically created and populated with default courts and time slots upon the first launch using `db.Database.Migrate()` / `EnsureCreated()`. No external database server is required.
+   The SQLite database (`reservation_system.db`) is automatically created and populated with default courts and time slots upon the first launch using `db.Database.Migrate()`. No external database server is required.
 
 4. **Configuration (optional – email notifications):**
    To enable full email sending functionality, configure local User Secrets:
@@ -52,17 +52,18 @@ End-to-end flow for creating and verifying a court reservation:
 
 2. **Validate (Domain validation and business rules):**
    - Prevents selecting dates or time slots in the past.
-   - Enforces a business limit of maximum **2 active reservations** (`Draft` or `Confirmed`) per user.
-   - Verifies slot availability to prevent double-booking (`Confirmed` state check).
+   - Enforces a business limit of maximum **2 active reservations** (`Draft`, `Confirmed`, `PendingApproval`) per user.
+   - Verifies slot availability to prevent double-booking (`PendingApproval` or `Confirmed` state check).
    - Automatically cleans up expired `Draft` records older than 5 minutes (`CleanupExpiredReservationsAsync`).
 
 3. **Persist (State persistence):**
-   - Updates the `Reservation` entity state from `Draft` to `Confirmed`.
+   - Updates the `Reservation` entity state from `Draft` to `Confirmed` (or from `Draft` to `PendingApproval` in case of court 4).
    - Saves changes to the SQLite database via Entity Framework Core (`SaveChangesAsync()`).
 
 4. **Return & Notification (Response):**
    - Generates a QR code containing reservation payload data.
    - Sends a confirmation email with details and the attached QR code image via `IEmailSender`.
+   - In case of court 4, the `IEmailSender` sends only draft information email and confirmation email is sent after administrator confirmation.
    - Redirects to `/Reservation` with a success message stored in `TempData["SuccessMessage"]`.
 
 5. **Automated check:**
