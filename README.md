@@ -54,7 +54,7 @@ End-to-end flow for creating and verifying a court reservation:
    - Prevents selecting dates or time slots in the past.
    - Enforces a business limit of maximum **2 active reservations** (`Draft` or `Confirmed`) per user.
    - Verifies slot availability to prevent double-booking (`Confirmed` state check).
-   - Automatically cleans up expired `Draft` records older than 5 minutes (`CleanupExpiredDraftsAsync`).
+   - Automatically cleans up expired `Draft` records older than 5 minutes (`CleanupExpiredReservationsAsync`).
 
 3. **Persist (State persistence):**
    - Updates the `Reservation` entity state from `Draft` to `Confirmed`.
