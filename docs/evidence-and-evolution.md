@@ -528,7 +528,7 @@ The logs helped identify the cause of the email delivery failure. However, the c
 
 | Stage | Duration | Observed Actions, Errors & Assistance | Participant's Statement | Expected State (C11 Oracle) | Actual Persisted State (`reservation_system.db` read-only check) | Verdict |
 | :--- | :---: | :--- | :--- | :--- | :--- | :---: |
-| **D1 (Book):** Find an available future standard-court slot (>12h ahead) and secure the booking | `19s` | `Clicked calendar, swtiched to 2026-10-12, clicked greed "Reserve" button on Court 1, then clicked "Confirm"` | *"Okay!"* | New reservation persisted with `State = Confirmed` (`2`); slot occupied. | `SELECT Id, CourtId, Date, TimeSlotId, State FROM Reservations WHERE Id = 18;` → `State=2 (Confirmed)`. Slot marked occupied in calendar. | `PASS` |
+| **D1 (Book):** Find an available future standard-court slot (>12h ahead) and secure the booking | `19s` | `Clicked calendar, swtiched to 2026-12-10, clicked greed "Reserve" button on Court 1, then clicked "Confirm"` | *"Okay!"* | New reservation persisted with `State = Confirmed` (`2`); slot occupied. | `SELECT Id, CourtId, Date, TimeSlotId, State FROM Reservations WHERE Id = 18;` → `State=2 (Confirmed)`. Slot marked occupied in calendar. | `PASS` |
 | **D2 (Plan change → Cancel):** Plans change; locate the booking and cancel it so the court is released | `5s` | `Clicked the reservation in the calendar and clicked on "Cancel"` | *"Okay!"* | Same reservation `Id = 18` persisted with `State = Canceled` (`4`); slot available again. | `SELECT Id, State FROM Reservations WHERE Id = 18;` → `State=4 (Canceled)`. Calendar immediately showed the slot as available (green). | `PASS` |
 
 **Closing debrief answers (Method D):**
